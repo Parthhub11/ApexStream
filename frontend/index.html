@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ApexStream // Edge Sensor Fusion & Drift Monitor</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header / Status Bar -->
+        <header class="dashboard-header">
+            <div class="brand">
+                <span class="logo-icon">▲</span>
+                <div class="logo-text">
+                    <h1>APEXSTREAM</h1>
+                    <span class="sub-logo">EDGE SENSOR FUSION & DRIFT PIPELINE</span>
+                </div>
+            </div>
+            
+            <div class="system-status-grid">
+                <div class="status-card">
+                    <span class="label">NODE ID</span>
+                    <span class="val" id="node-id">JETSON-XAVIER-042</span>
+                </div>
+                <div class="status-card">
+                    <span class="label">NETWORK LINK</span>
+                    <span class="val text-success" id="network-status">CONNECTED</span>
+                </div>
+                <div class="status-card">
+                    <span class="label">LATENCY</span>
+                    <span class="val" id="socket-latency">-- ms</span>
+                </div>
+                <div class="status-card">
+                    <span class="label">UPTIME</span>
+                    <span class="val" id="system-uptime">00:00:00</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace Grid -->
+        <main class="dashboard-grid">
+            
+            <!-- Column 1: Camera Feed Visualizer -->
+            <section class="panel-card camera-panel" id="panel-camera">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="status-dot pulsing" id="camera-status-dot"></span>
+                        <h2>LIVE CAMERA STREAM (METADATA OVERLAY)</h2>
+                    </div>
+                    <div class="model-badge" id="active-model-badge">PRIMARY DL MODEL</div>
+                </div>
+                <div class="canvas-container">
+                    <canvas id="camera-canvas" width="640" height="480"></canvas>
+                    <div class="weather-overlay-label" id="current-weather-badge">WEATHER: CLEAR</div>
+                    <div class="clahe-overlay-label" id="clahe-status-badge" style="position: absolute; top: 10px; right: 10px; background: rgba(0, 0, 0, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); padding: 4px 8px; border-radius: 4px; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #8b9bb4; font-weight: bold; letter-spacing: 1px;">CLAHE: OFF</div>
+                </div>
+                <div class="panel-footer-stats">
+                    <span>FOV: 90°</span>
+                    <span>Range: 80m Max</span>
+                    <span id="cam-det-count">Detections: 0</span>
+                </div>
+            </section>
+
+            <!-- Column 2: Radar Spatial Map -->
+            <section class="panel-card radar-panel" id="panel-radar">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <span class="status-dot pulsing green"></span>
+                        <h2>SPATIAL CO-PROJECTION (RADAR SONAR)</h2>
+                    </div>
+                    <span class="sensor-badge">24GHz FMCW RADAR</span>
+                </div>
+                <div class="canvas-container">
+                    <canvas id="radar-canvas" width="640" height="480"></canvas>
+                </div>
+                <div class="panel-footer-stats">
+                    <span>FOV: 120°</span>
+                    <span>Range: 120m Max</span>
+                    <span id="rad-det-count">Targets: 0</span>
+                </div>
+            </section>
+
+            <!-- Column 3: System Fallback & Injectors -->
+            <section class="panel-card fallback-panel" id="panel-fallback">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h2>PIPELINE STATE CONTROLLER</h2>
+                    </div>
+                </div>
+                
+                <!-- Fallback State Display -->
+                <div class="fallback-state-card" id="state-card">
+                    <div class="state-label">SYSTEM STATE</div>
+                    <div class="state-val" id="system-state-val">NORMAL</div>
+                    <div class="state-action-desc" id="state-desc">Edge nodes executing primary deep learning weights. Sensor fusion confident.</div>
+                </div>
+
+                <!-- Simulation Controls / Injectors -->
+                <div class="controls-section">
+                    <h3>ENVIRONMENT DRIFT INJECTION</h3>
+                    <div class="button-grid">
+                        <button class="btn btn-weather active" id="btn-clear" onclick="setWeather('CLEAR')">CLEAR WEATHER</button>
+                        <button class="btn btn-weather" id="btn-rain" onclick="setWeather('RAIN')">RAIN (NOISE)</button>
+                        <button class="btn btn-weather" id="btn-fog" onclick="setWeather('FOG')">HEAVY FOG</button>
+                        <button class="btn btn-weather" id="btn-dirty" onclick="setWeather('DIRTY_LENS')">DIRTY CAMERA LENS</button>
+                    </div>
+
+                    <h3>TRAFFIC & WILDLIFE SPAWNER</h3>
+                    <div class="button-grid">
+                        <button class="btn btn-action" id="btn-spawn-deer" onclick="spawnEntity('deer')">SPAWN DEER CROSSING</button>
+                        <button class="btn btn-action" id="btn-spawn-bear" onclick="spawnEntity('bear')">SPAWN BEAR CROSSING</button>
+                        <button class="btn btn-action" id="btn-spawn-vehicle" onclick="spawnEntity('vehicle')">SPAWN VEHICLE PASSING</button>
+                        <button class="btn btn-action danger" id="btn-reset-drift" onclick="resetDrift()">RESET DRIFT FILTERS</button>
+                    </div>
+                </div>
+
+                <!-- Fusion Stats Summary -->
+                <div class="fusion-stats-container">
+                    <h3>FUSION PIPELINE TELEMETRY</h3>
+                    <div class="stats-mini-grid">
+                        <div class="mini-stat">
+                            <span class="mini-lbl">FUSION JOIN RATE</span>
+                            <span class="mini-val" id="stat-join-rate">0.0%</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-lbl">DRIFT PROBABILITY</span>
+                            <span class="mini-val" id="stat-drift-prob">0.0%</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-lbl">ACTIVE HAZARDS</span>
+                            <span class="mini-val text-alert" id="stat-active-hazards">0</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Grid: Diagnostics & Log -->
+        <footer class="dashboard-footer-grid">
+            
+            <!-- Panel 4: Drift Statistics -->
+            <section class="panel-card drift-diagnostics-panel" id="panel-drift">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h2>KOLMOGOROV-SMIRNOV DRIFT ANALYSIS</h2>
+                    </div>
+                </div>
+                <div class="drift-charts-container">
+                    <!-- Chart 1: Histograms -->
+                    <div class="chart-wrapper">
+                        <div class="chart-title">Confidence Probability Density (Baseline vs. Rolling)</div>
+                        <canvas id="confidence-chart" width="400" height="150"></canvas>
+                    </div>
+                    <!-- Chart 2: Time Series -->
+                    <div class="chart-wrapper">
+                        <div class="chart-title">Edge Drift Metrics (K-S Statistic & Sensor Agreement)</div>
+                        <canvas id="history-chart" width="400" height="150"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Panel 5: Cloud Alert Log -->
+            <section class="panel-card cloud-log-panel" id="panel-log">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h2>MLOPS METADATA DISPATCH LOG (CLOUD TELEMETRY)</h2>
+                    </div>
+                    <span class="byte-badge">BANDWIDTH BYPASS ACTIVE (0.1kb/s)</span>
+                </div>
+                <div class="log-container" id="alerts-log-list">
+                    <div class="log-placeholder">Waiting for telemetry drift alerts...</div>
+                </div>
+            </section>
+        </footer>
+    </div>
+
+    <!-- Main Logic Script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
